@@ -1,19 +1,44 @@
+// Zones 4 to 10 only. Zones from Wikipedia's list of LIRR stations.
 const LINES = {
   ronkonkoma: {
     name: "Ronkonkoma",
-    stops: { Mineola: 4, Hicksville: 7, Bethpage: 7, Farmingdale: 7, Wyandanch: 9, "Deer Park": 9, "Central Islip": 10, Ronkonkoma: 10 },
+    stops: { Mineola: 4, Hicksville: 7, Bethpage: 7, Farmingdale: 7, Pinelawn: 9, Wyandanch: 9, "Deer Park": 9, Brentwood: 10, "Central Islip": 10, Ronkonkoma: 10 },
   },
   portjefferson: {
     name: "Port Jefferson",
-    stops: { "New Hyde Park": 4, Mineola: 4, Hicksville: 7, Syosset: 7, "Cold Spring Harbor": 7, Huntington: 9 },
+    stops: { "New Hyde Park": 4, "Merillon Avenue": 4, Mineola: 4, "Carle Place": 7, Westbury: 7, Hicksville: 7, Syosset: 7, "Cold Spring Harbor": 9, Huntington: 9, Greenlawn: 9, Northport: 9, "Kings Park": 10, Smithtown: 10, "St. James": 10, "Stony Brook": 10, "Port Jefferson": 10 },
   },
   babylon: {
     name: "Babylon",
-    stops: { "Rockville Centre": 4, Baldwin: 7, Freeport: 7, Wantagh: 7, Massapequa: 7, Amityville: 9, Babylon: 9 },
+    stops: { "Rockville Centre": 7, Baldwin: 7, Freeport: 7, Merrick: 7, Bellmore: 7, Wantagh: 7, Seaford: 7, Massapequa: 7, "Massapequa Park": 7, Amityville: 9, Copiague: 9, Lindenhurst: 9, Babylon: 9 },
+  },
+  montauk: {
+    name: "Montauk",
+    stops: { Babylon: 9, "Bay Shore": 10, Islip: 10, "Great River": 10, Oakdale: 10, Sayville: 10, Patchogue: 10 },
   },
   portwashington: {
     name: "Port Washington",
     stops: { "Great Neck": 4, Manhasset: 4, Plandome: 4, "Port Washington": 4 },
+  },
+  oysterbay: {
+    name: "Oyster Bay",
+    stops: { Mineola: 4, "East Williston": 4, Albertson: 7, Roslyn: 7, Greenvale: 7, "Glen Head": 7, "Sea Cliff": 7, "Glen Street": 7, "Glen Cove": 7, "Locust Valley": 7, "Oyster Bay": 7 },
+  },
+  hempstead: {
+    name: "Hempstead",
+    stops: { Bellerose: 4, "Floral Park": 4, "Stewart Manor": 4, "Nassau Boulevard": 4, "Garden City": 4, "Country Life Press": 4, Hempstead: 4 },
+  },
+  westhempstead: {
+    name: "West Hempstead",
+    stops: { "Valley Stream": 4, Westwood: 4, Malverne: 4, Lakeview: 4, "Hempstead Gardens": 4, "West Hempstead": 4 },
+  },
+  farrockaway: {
+    name: "Far Rockaway",
+    stops: { "Valley Stream": 4, Gibson: 4, Hewlett: 4, Woodmere: 4, Cedarhurst: 4, Lawrence: 4, Inwood: 4 },
+  },
+  longbeach: {
+    name: "Long Beach",
+    stops: { Lynbrook: 4, "Centre Avenue": 7, "East Rockaway": 7, Oceanside: 7, "Island Park": 7, "Long Beach": 7 },
   },
 };
 
@@ -29,7 +54,8 @@ let myDestination = ""; // the stop the rider picked, if any
 
 const ALL_STOPS = [...new Set(Object.values(LINES).flatMap((l) => Object.keys(l.stops)))].sort();
 const linesFor = (stop) => Object.keys(LINES).filter((key) => stop in LINES[key].stops);
-const lineNames = (stop) => linesFor(stop).map((key) => LINES[key].name).join(" and ");
+const lineNames = (stop) =>
+  new Intl.ListFormat("en-US").format(linesFor(stop).map((key) => LINES[key].name));
 const stopOptions = (selected) =>
   ALL_STOPS.map((s) => `<option ${s === selected ? "selected" : ""}>${s}</option>`).join("");
 
