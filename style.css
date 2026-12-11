@@ -129,3 +129,6 @@ h2 label { margin: 0; }
 
 .warning { background: #fdecea; border: 1px solid #b3261e; border-radius: 12px; padding: 12px 16px; margin-top: 10px; }
 .warning p { margin: 4px 0; }
+
+.button.whatsapp { background: #075E54; margin-top: 4px; }
+.chat { margin-top: 12px; }

@@ -81,6 +81,7 @@ Fares come from [Commuterlines](https://commuterlines.com/fares), an unofficial 
 4. **Close:** crews accept riders until a few hours before departure. A few days ahead is ideal.
 5. **We buy the ticket:** we collect the payments and buy the group ticket at an LIRR ticket window.
 6. **Meet and ride:** show up at the meeting point. The Group Captain has the ticket.
+7. **Coordinate:** once the crew is confirmed, riders see a link to the crew's WhatsApp group. The Group Captain creates the group and adds the link. Riders tap to join, since WhatsApp doesn't let an app add people automatically. Everyone in the group can see members' phone numbers.
 
 ## Cancellations
 

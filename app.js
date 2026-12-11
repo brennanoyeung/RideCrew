@@ -290,6 +290,24 @@ function crewScreen(c) {
   });
 }
 
+// The Group Captain creates one WhatsApp group per crew and adds its invite link.
+// Only a real WhatsApp invite link is ever shown as a button.
+const WHATSAPP_LINK = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/;
+
+function chatSection(c, confirmed) {
+  if (!confirmed) {
+    return `<p class="fine">Once the crew fills, you'll get a link to the crew's WhatsApp group to coordinate your ride.</p>`;
+  }
+  if (!WHATSAPP_LINK.test(c.whatsapp || "")) {
+    return `<p class="fine">Your Group Captain is setting up the crew's WhatsApp group. The link will show up here.</p>`;
+  }
+  return `
+    <div class="chat">
+      <a class="button whatsapp" href="${c.whatsapp}" target="_blank" rel="noopener noreferrer">Join the crew WhatsApp group</a>
+      <p class="fine">Tap to join, so only riders who choose to are added. Everyone in the group can see your phone number.</p>
+    </div>`;
+}
+
 function ticketScreen(c) {
   const confirmed = c.riders >= minRiders(c);
   const q = quote(c, LINES[c.line].stops[c.myStop], c.riders);
@@ -311,6 +329,7 @@ function ticketScreen(c) {
         <div class="save"><dt>You save</dt><dd>${money(q.savings)}</dd></div>
       </dl>
       <p class="fine">Sit with your crew. The Group Captain carries the physical ticket.</p>
+      ${chatSection(c, confirmed)}
       <button class="button" id="invite">Copy invite link</button>
       ${closed ? "" : `
       <p class="fine">${confirmed ? "This crew has filled, so cancelling now has a 50% penalty." : "Full refund if you leave before the crew fills. After that, there's a 50% penalty."}</p>
