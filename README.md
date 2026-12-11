@@ -15,6 +15,8 @@
 
 The full plan is in [IDEA.md](IDEA.md).
 
+The pitch deck is in [RideCrew-pitch-deck.pdf](RideCrew-pitch-deck.pdf).
+
 ## Run it
 
 It's plain HTML, CSS and JavaScript with no build step. Open `index.html` in a browser.
