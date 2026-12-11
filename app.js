@@ -248,6 +248,7 @@ function crewScreen(c) {
       </select>
       <div id="quote" aria-live="polite"></div>
       <button class="button" type="submit" disabled>Choose a stop to continue</button>
+      <p class="fine"><strong>Cancellation:</strong> ${c.riders + 1 >= minRiders(c) ? `${c.riders >= minRiders(c) ? "this crew has already filled" : "you'd be the rider who fills this crew"}, so cancelling after you join has a 50% penalty.` : "full refund before the crew fills. Once it fills, there's a 50% penalty."}</p>
       <p class="fine">Demo only: no card needed and no money is taken. You'd be refunded in full if the crew doesn't fill.</p>
     </form>`}`;
   if (closed) return;
@@ -311,7 +312,9 @@ function ticketScreen(c) {
       </dl>
       <p class="fine">Sit with your crew. The Group Captain carries the physical ticket.</p>
       <button class="button" id="invite">Copy invite link</button>
-      ${closed ? "" : '<button class="link" id="leave">Leave crew and refund me</button>'}
+      ${closed ? "" : `
+      <p class="fine">${confirmed ? "This crew has filled, so cancelling now has a 50% penalty." : "Full refund if you leave before the crew fills. After that, there's a 50% penalty."}</p>
+      <button class="link" id="leave">${confirmed ? "Cancel my spot" : "Leave crew and refund me"}</button>`}
     </div>`;
 
   app.querySelector("#invite").addEventListener("click", async (e) => {
@@ -324,11 +327,26 @@ function ticketScreen(c) {
     }
   });
 
-  app.querySelector("#leave")?.addEventListener("click", () => {
+  const leave = () => {
     c.myStop = null;
     c.riders -= 1;
     save();
     crewScreen(c);
+  };
+
+  app.querySelector("#leave")?.addEventListener("click", (e) => {
+    if (!confirmed) return leave();
+    // The crew has filled, so warn about the penalty before cancelling.
+    const { refund, penalty } = cancellation(q.price, true);
+    e.currentTarget.outerHTML = `
+      <div class="warning" role="alert">
+        <p><strong>This crew has filled. Leaving now costs you ${money(penalty)}.</strong></p>
+        <p>You'll get ${money(refund)} back of the ${money(q.price)} you paid.</p>
+        <button class="button" id="stay">Keep my spot</button>
+        <button class="link" id="confirm-leave">Leave and get ${money(refund)} back</button>
+      </div>`;
+    app.querySelector("#stay").addEventListener("click", () => ticketScreen(c));
+    app.querySelector("#confirm-leave").addEventListener("click", leave);
   });
 }
 

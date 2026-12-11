@@ -1,7 +1,13 @@
 // Run with: node --test
 const test = require("node:test");
 const assert = require("node:assert");
-const { isPeak, minRiders, quote, isClosed } = require("./pricing.js");
+const { isPeak, minRiders, quote, cancellation, isClosed } = require("./pricing.js");
+
+test("cancelling is free until the crew fills, then costs 50%", () => {
+  assert.deepEqual(cancellation(10.75, false), { refund: 10.75, penalty: 0 });
+  assert.deepEqual(cancellation(10.75, true), { refund: 5.38, penalty: 5.37 });
+  assert.deepEqual(cancellation(8, true), { refund: 4, penalty: 4 });
+});
 
 const friday = { date: "2026-12-18", time: "17:30" };
 const saturday = { date: "2026-12-19", time: "17:30" };

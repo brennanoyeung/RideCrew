@@ -84,7 +84,7 @@ Fares come from [Commuterlines](https://commuterlines.com/fares), an unofficial 
 
 ## Cancellations
 
-Full refund before the cutoff, none after. Everyone is refunded if the crew doesn't fill. The exact cutoff is still to be decided.
+Full refund before the crew fills, and if it never fills. Once the crew has filled, cancelling costs the rider 50% of what they paid, since the group ticket and our margin depend on everyone staying. Cancellations close 3 hours before departure.
 
 ## Group Captains
 
@@ -114,11 +114,10 @@ Later, a rider can be the captain in exchange for a free trip or app credits, ba
 
 ## Still to figure out
 
-1. How long before departure do cancellations close?
-2. How much is the early-booking discount?
-3. Confirm with LIRR group sales (718-558-7419):
+1. How much is the early-booking discount?
+2. Confirm with LIRR group sales (718-558-7419):
    - The 20% and 50% tiers
    - How a group ticket with different destinations is priced
    - Whether groups can book busy rush-hour trains, including same-day
    - Whether a business can collect money and buy group tickets for riders
-4. Can the margin cover a hired Group Captain once we're past launch?
+3. Can the margin cover a hired Group Captain once we're past launch?

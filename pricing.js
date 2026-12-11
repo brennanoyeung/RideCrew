@@ -36,11 +36,17 @@ function quote(crew, zone, riders) {
   return { solo, price, savings: Math.round((solo - price) * 100) / 100 };
 }
 
+// Leaving is free until the crew fills. After that the rider loses 50%.
+function cancellation(price, filled) {
+  const refund = filled ? Math.round(price * 50) / 100 : price;
+  return { refund, penalty: Math.round((price - refund) * 100) / 100 };
+}
+
 function isClosed(crew, now = new Date()) {
   const departs = new Date(`${crew.date}T${crew.time}`);
   return now.getTime() > departs.getTime() - CUTOFF_HOURS * 3600 * 1000;
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { SOLO_FARES, FLAT_PRICE, isPeak, minRiders, quote, isClosed };
+  module.exports = { SOLO_FARES, FLAT_PRICE, isPeak, minRiders, quote, cancellation, isClosed };
 }
