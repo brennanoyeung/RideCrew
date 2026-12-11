@@ -200,8 +200,9 @@ function homeScreen() {
 
   app.innerHTML = `
     <section class="hero">
+      <p class="audience">For students and work commuters</p>
       <h1>Ride home together, pay less.</h1>
-      <p>Join a crew on your train from Manhattan to Long Island. When enough people join, everyone gets the LIRR group fare.</p>
+      <p>Join a crew on your train from Manhattan to Long Island. Bring your classmates or coworkers, and when enough people join, everyone gets the LIRR group fare.</p>
       <p class="pitch"><strong>${money(FLAT_PRICE.peak)}</strong> at rush hour · <strong>${money(FLAT_PRICE.offPeak)}</strong> off-peak, in a crew of 30+</p>
     </section>
 

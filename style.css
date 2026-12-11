@@ -132,3 +132,5 @@ h2 label { margin: 0; }
 
 .button.whatsapp { background: #075E54; margin-top: 4px; }
 .chat { margin-top: 12px; }
+
+.hero .audience { font-weight: 700; color: var(--blue); margin: 0 0 4px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em; }
