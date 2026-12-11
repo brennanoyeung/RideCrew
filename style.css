@@ -78,7 +78,7 @@ a { color: var(--blue); }
 .panel { max-width: 520px; margin-top: 14px; }
 
 label { display: block; font-weight: 600; margin: 12px 0 4px; }
-select, input[type="date"], input[type="time"] {
+select, input[type="date"], input[type="time"], input[type="tel"], input[type="email"] {
   width: 100%;
   padding: 10px;
   font: inherit;

@@ -77,7 +77,7 @@ Fares come from [Commuterlines](https://commuterlines.com/fares), an unofficial 
 
 1. **Browse:** the homepage shows suggested crews as buttons, such as "Penn Station → Ronkonkoma line, Zones 4 to 10."
 2. **Or post your own:** enter where you're going from and to, and when.
-3. **Join and prepay:** a progress bar shows progress toward 20 and then 30. Your payment is held.
+3. **Join and prepay:** enter your mobile number and email, which we check for a valid format. A progress bar shows progress toward 20 and then 30. Your payment is held.
 4. **Close:** crews accept riders until a few hours before departure. A few days ahead is ideal.
 5. **We buy the ticket:** we collect the payments and buy the group ticket at an LIRR ticket window.
 6. **Meet and ride:** show up at the meeting point. The Group Captain has the ticket.

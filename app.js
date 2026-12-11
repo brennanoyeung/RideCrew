@@ -100,6 +100,16 @@ function loadCrews() {
 
 let crews = loadCrews();
 
+// The rider's contact details, saved in this browser so they only type them once.
+const PROFILE_KEY = "ridecrew-profile-v1";
+function loadProfile() {
+  try {
+    return JSON.parse(localStorage.getItem(PROFILE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
 function save() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(crews));
@@ -240,16 +250,23 @@ function crewScreen(c) {
     <p class="meta">${when(c)} · ${zoneLabel(c)}${c.weekly ? " · Repeats weekly" : ""}</p>
     ${progress(c)}
     ${closed ? "<p>This crew has closed. Crews close 3 hours before departure.</p>" : `
-    <form class="panel" id="join">
+    <form class="panel" id="join" novalidate>
       <label for="stop">Where are you getting off?</label>
       <select id="stop" required>
         <option value="">Choose your stop</option>
         ${stopsFor(c).map(([name, zone]) => `<option value="${name}">${name} (Zone ${zone})</option>`).join("")}
       </select>
       <div id="quote" aria-live="polite"></div>
+
+      <label for="phone">Mobile phone</label>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(516) 555-0123" value="${escapeHtml(loadProfile().phone || "")}" required>
+      <label for="email">Email</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="${escapeHtml(loadProfile().email || "")}" required>
+      <p class="fine">We use these only to send your crew's updates and refunds. In the crew's WhatsApp group, other riders can see your phone number.</p>
+      <p class="error" id="join-error" role="alert"></p>
       <button class="button" type="submit" disabled>Choose a stop to continue</button>
       <p class="fine"><strong>Cancellation:</strong> ${c.riders + 1 >= minRiders(c) ? `${c.riders >= minRiders(c) ? "this crew has already filled" : "you'd be the rider who fills this crew"}, so cancelling after you join has a 50% penalty.` : "full refund before the crew fills. Once it fills, there's a 50% penalty."}</p>
-      <p class="fine">Demo only: no card needed and no money is taken. You'd be refunded in full if the crew doesn't fill.</p>
+      <p class="fine">Demo only: no card needed and no money is taken. Your phone and email stay in this browser and aren't sent anywhere, and no messages are sent.</p>
     </form>`}`;
   if (closed) return;
 
@@ -282,6 +299,25 @@ function crewScreen(c) {
   app.querySelector("#join").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!select.value || isClosed(c)) return;
+
+    const phoneInput = app.querySelector("#phone");
+    const emailInput = app.querySelector("#email");
+    const phone = parsePhone(phoneInput.value);
+    const email = parseEmail(emailInput.value);
+    const error = app.querySelector("#join-error");
+    if (!phone || !email) {
+      error.textContent = !phone
+        ? "Enter a valid US mobile number, like (516) 555-0123."
+        : "Enter a valid email address, like you@example.com.";
+      (!phone ? phoneInput : emailInput).focus();
+      return;
+    }
+    error.textContent = "";
+    try {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({ phone: phone.display, email }));
+    } catch {}
+
+    c.myContact = { phone: phone.display, email };
     c.myStop = select.value;
     c.riders += 1;
     save();
@@ -325,6 +361,7 @@ function ticketScreen(c) {
         <div><dt>Departs</dt><dd>${when(c)}</dd></div>
         <div><dt>Meet (15 min early)</dt><dd>${STATIONS[c.station]}</dd></div>
         <div><dt>Your stop</dt><dd>${c.myStop}</dd></div>
+        ${c.myContact ? `<div><dt>Updates sent to</dt><dd>${escapeHtml(c.myContact.phone)}<br>${escapeHtml(c.myContact.email)}</dd></div>` : ""}
         <div><dt>${confirmed ? "Paid" : "Held"}</dt><dd class="price">${money(q.price)}</dd></div>
         <div class="save"><dt>You save</dt><dd>${money(q.savings)}</dd></div>
       </dl>
@@ -348,6 +385,7 @@ function ticketScreen(c) {
 
   const leave = () => {
     c.myStop = null;
+    c.myContact = null;
     c.riders -= 1;
     save();
     crewScreen(c);
@@ -466,6 +504,9 @@ function render() {
 
 document.getElementById("reset").addEventListener("click", () => {
   crews = sampleCrews();
+  try {
+    localStorage.removeItem(PROFILE_KEY);
+  } catch {}
   lineFilter = "all";
   myDestination = "";
   save();
