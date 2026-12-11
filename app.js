@@ -1,0 +1,356 @@
+const LINES = {
+  ronkonkoma: {
+    name: "Ronkonkoma",
+    stops: { Mineola: 4, Hicksville: 7, Bethpage: 7, Farmingdale: 7, Wyandanch: 9, "Deer Park": 9, "Central Islip": 10, Ronkonkoma: 10 },
+  },
+  portjefferson: {
+    name: "Port Jefferson",
+    stops: { "New Hyde Park": 4, Mineola: 4, Hicksville: 7, Syosset: 7, "Cold Spring Harbor": 7, Huntington: 9 },
+  },
+  babylon: {
+    name: "Babylon",
+    stops: { "Rockville Centre": 4, Baldwin: 7, Freeport: 7, Wantagh: 7, Massapequa: 7, Amityville: 9, Babylon: 9 },
+  },
+  portwashington: {
+    name: "Port Washington",
+    stops: { "Great Neck": 4, Manhasset: 4, Plandome: 4, "Port Washington": 4 },
+  },
+};
+
+const STATIONS = {
+  "Penn Station": "Penn Station, LIRR concourse, under the main departure board",
+  "Grand Central": "Grand Central Madison, LIRR concourse, by the main departure board",
+};
+
+const STORE_KEY = "ridecrew-v1";
+const app = document.getElementById("app");
+let lineFilter = "all";
+
+// ---------- data ----------
+
+function isoDate(d) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// The nth weekday after today, so sample crews are always in the future.
+function weekdayFromNow(n) {
+  const d = new Date();
+  while (n > 0) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() >= 1 && d.getDay() <= 5) n--;
+  }
+  return isoDate(d);
+}
+
+function sampleCrews() {
+  const crew = (id, line, station, day, time, zone, riders, weekly) =>
+    ({ id, line, station, date: weekdayFromNow(day), time, zone, riders, weekly, myStop: null });
+  return [
+    crew("c1", "ronkonkoma", "Penn Station", 1, "17:41", null, 29, true),
+    crew("c2", "portjefferson", "Grand Central", 1, "18:07", 7, 19, false),
+    crew("c3", "babylon", "Penn Station", 2, "17:12", null, 22, true),
+    crew("c4", "portwashington", "Grand Central", 2, "18:20", 4, 11, false),
+    crew("c5", "ronkonkoma", "Grand Central", 3, "20:30", null, 8, false),
+    crew("c6", "portjefferson", "Penn Station", 3, "16:49", null, 33, true),
+  ];
+}
+
+function loadCrews() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+    // Start fresh once every saved crew has departed.
+    if (saved && saved.some((c) => !isClosed(c))) return saved;
+  } catch {}
+  return sampleCrews();
+}
+
+let crews = loadCrews();
+
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(crews));
+  } catch {}
+}
+
+// ---------- helpers ----------
+
+const money = (n) => `$${n.toFixed(2)}`;
+
+const when = (c) =>
+  new Date(`${c.date}T${c.time}`).toLocaleString("en-US", {
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  });
+
+const stopsFor = (c) =>
+  Object.entries(LINES[c.line].stops).filter(([, zone]) => !c.zone || zone === c.zone);
+
+const crewTitle = (c) => `${c.station} → ${LINES[c.line].name} line`;
+
+const zoneLabel = (c) => {
+  if (c.zone) return `Zone ${c.zone} only`;
+  const zones = [...new Set(Object.values(LINES[c.line].stops))].sort((a, b) => a - b);
+  return zones.length > 1 ? `Zones ${zones[0]}–${zones.at(-1)}` : `Zone ${zones[0]}`;
+};
+
+function progress(c) {
+  const min = minRiders(c);
+  const confirmed = c.riders >= min;
+  let message;
+  if (c.riders >= 30) message = "Crew confirmed with the full group discount";
+  else if (confirmed) message = `Crew confirmed. ${30 - c.riders} more to drop the price`;
+  else message = `${min - c.riders} more to unlock the group fare`;
+  return `
+    <div class="progress ${confirmed ? "confirmed" : ""}">
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="30" aria-valuenow="${Math.min(c.riders, 30)}" aria-label="Riders joined">
+        <div class="fill" style="width:${Math.min(c.riders / 30, 1) * 100}%"></div>
+        ${c.zone ? '<span class="mark" style="left:66.7%"></span>' : ""}
+      </div>
+      <p><strong>${c.riders} of ${c.riders >= min ? 30 : min} riders</strong> · ${message}</p>
+    </div>`;
+}
+
+// Lowest and highest price a new rider could save on this crew.
+function savingsRange(c) {
+  const all = stopsFor(c).map(([, zone]) => quote(c, zone, c.riders + (c.myStop ? 0 : 1)));
+  const savings = all.map((q) => q.savings);
+  return { price: Math.max(...all.map((q) => q.price)), low: Math.min(...savings), high: Math.max(...savings) };
+}
+
+// ---------- screens ----------
+
+function crewCard(c) {
+  const r = savingsRange(c);
+  return `
+    <a class="card" href="#/crew/${c.id}">
+      <div class="row">
+        <h3>${crewTitle(c)}</h3>
+        <span class="price">${money(r.price)}</span>
+      </div>
+      <p class="meta">${when(c)} · ${zoneLabel(c)}${c.weekly ? " · Weekly" : ""}${c.myStop ? ' · <span class="joined">You\'re in</span>' : ""}</p>
+      ${progress(c)}
+      <p class="save">Save ${r.low === r.high ? money(r.high) : `${money(r.low)} to ${money(r.high)}`}</p>
+    </a>`;
+}
+
+function homeScreen() {
+  const open = crews
+    .filter((c) => !isClosed(c))
+    .filter((c) => lineFilter === "all" || c.line === lineFilter)
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+
+  const chip = (key, label) =>
+    `<button class="chip ${lineFilter === key ? "active" : ""}" data-line="${key}" aria-pressed="${lineFilter === key}">${label}</button>`;
+
+  app.innerHTML = `
+    <section class="hero">
+      <h1>Ride home together, pay less.</h1>
+      <p>Join a crew on your train from Manhattan to Long Island. When enough people join, everyone gets the LIRR group fare.</p>
+      <p class="pitch"><strong>${money(FLAT_PRICE.peak)}</strong> at rush hour · <strong>${money(FLAT_PRICE.offPeak)}</strong> off-peak, in a crew of 30+</p>
+    </section>
+
+    <h2>Where are you headed?</h2>
+    <div class="chips">
+      ${chip("all", "All crews")}
+      ${Object.entries(LINES).map(([key, line]) => chip(key, `${line.name} line`)).join("")}
+    </div>
+
+    <div class="grid">
+      ${open.map(crewCard).join("") || '<p>No crews on this line yet. <a href="#/new">Post the first one.</a></p>'}
+    </div>
+
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><strong>Join</strong> a crew or post your own trip.</li>
+      <li><strong>Prepay.</strong> We hold your money until the crew fills.</li>
+      <li><strong>Show up.</strong> Our Group Captain meets you with the ticket.</li>
+    </ol>`;
+
+  app.querySelectorAll("[data-line]").forEach((b) =>
+    b.addEventListener("click", () => {
+      lineFilter = b.dataset.line;
+      homeScreen();
+    })
+  );
+}
+
+function crewScreen(c) {
+  if (c.myStop) return ticketScreen(c);
+  const closed = isClosed(c);
+  app.innerHTML = `
+    <a class="back" href="#/">← All crews</a>
+    <h1>${crewTitle(c)}</h1>
+    <p class="meta">${when(c)} · ${zoneLabel(c)}${c.weekly ? " · Repeats weekly" : ""}</p>
+    ${progress(c)}
+    ${closed ? "<p>This crew has closed. Crews close 3 hours before departure.</p>" : `
+    <form class="panel" id="join">
+      <label for="stop">Where are you getting off?</label>
+      <select id="stop" required>
+        <option value="">Choose your stop</option>
+        ${stopsFor(c).map(([name, zone]) => `<option value="${name}">${name} (Zone ${zone})</option>`).join("")}
+      </select>
+      <div id="quote" aria-live="polite"></div>
+      <button class="button" type="submit" disabled>Choose a stop to continue</button>
+      <p class="fine">Demo only: no card needed and no money is taken. You'd be refunded in full if the crew doesn't fill.</p>
+    </form>`}`;
+  if (closed) return;
+
+  const select = app.querySelector("#stop");
+  const button = app.querySelector("#join button");
+  select.addEventListener("change", () => {
+    const zone = LINES[c.line].stops[select.value];
+    button.disabled = !zone;
+    if (!zone) {
+      app.querySelector("#quote").innerHTML = "";
+      button.textContent = "Choose a stop to continue";
+      return;
+    }
+    const q = quote(c, zone, c.riders + 1);
+    app.querySelector("#quote").innerHTML = `
+      <dl class="quote">
+        <div><dt>Solo ticket</dt><dd><s>${money(q.solo)}</s></dd></div>
+        <div><dt>Your crew price</dt><dd class="price">${money(q.price)}</dd></div>
+        <div class="save"><dt>You save</dt><dd>${money(q.savings)}</dd></div>
+      </dl>
+      ${c.zone && c.riders + 1 < 30 ? `<p class="fine">If this crew reaches 30, your price drops to ${money(quote(c, zone, 30).price)} and we refund the difference.</p>` : ""}`;
+    button.textContent = `Prepay ${money(q.price)} and join`;
+  });
+
+  app.querySelector("#join").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!select.value || isClosed(c)) return;
+    c.myStop = select.value;
+    c.riders += 1;
+    save();
+    ticketScreen(c);
+    window.scrollTo(0, 0);
+  });
+}
+
+function ticketScreen(c) {
+  const confirmed = c.riders >= minRiders(c);
+  const q = quote(c, LINES[c.line].stops[c.myStop], c.riders);
+  const closed = isClosed(c);
+  app.innerHTML = `
+    <a class="back" href="#/">← All crews</a>
+    <div class="banner ${confirmed ? "confirmed" : ""}" role="status">
+      <h1>${confirmed ? "🎉 Your crew is confirmed!" : "You're in!"}</h1>
+      <p>${confirmed ? "Just show up. Your Group Captain will have the ticket." : "We're holding your payment until the crew fills. Invite others to get there faster."}</p>
+    </div>
+    ${progress(c)}
+    <div class="panel">
+      <dl class="quote">
+        <div><dt>Train</dt><dd>${crewTitle(c)}</dd></div>
+        <div><dt>Departs</dt><dd>${when(c)}</dd></div>
+        <div><dt>Meet (15 min early)</dt><dd>${STATIONS[c.station]}</dd></div>
+        <div><dt>Your stop</dt><dd>${c.myStop}</dd></div>
+        <div><dt>${confirmed ? "Paid" : "Held"}</dt><dd class="price">${money(q.price)}</dd></div>
+        <div class="save"><dt>You save</dt><dd>${money(q.savings)}</dd></div>
+      </dl>
+      <p class="fine">Sit with your crew. The Group Captain carries the physical ticket.</p>
+      <button class="button" id="invite">Copy invite link</button>
+      ${closed ? "" : '<button class="link" id="leave">Leave crew and refund me</button>'}
+    </div>`;
+
+  app.querySelector("#invite").addEventListener("click", async (e) => {
+    const button = e.currentTarget;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy the link from your address bar";
+    }
+  });
+
+  app.querySelector("#leave")?.addEventListener("click", () => {
+    c.myStop = null;
+    c.riders -= 1;
+    save();
+    crewScreen(c);
+  });
+}
+
+function newScreen() {
+  const today = isoDate(new Date());
+  app.innerHTML = `
+    <a class="back" href="#/">← All crews</a>
+    <h1>Post a trip</h1>
+    <p class="meta">Tell us your train. Others heading your way can join.</p>
+    <form class="panel" id="new">
+      <label for="station">Leaving from</label>
+      <select id="station">${Object.keys(STATIONS).map((s) => `<option>${s}</option>`).join("")}</select>
+
+      <label for="line">LIRR line</label>
+      <select id="line">${Object.entries(LINES).map(([k, l]) => `<option value="${k}">${l.name}</option>`).join("")}</select>
+
+      <label for="zone">Who can join?</label>
+      <select id="zone"></select>
+
+      <label for="date">Date</label>
+      <input id="date" type="date" min="${today}" value="${weekdayFromNow(1)}" required>
+
+      <label for="time">Train departure time</label>
+      <input id="time" type="time" value="17:30" required>
+
+      <label class="check"><input id="weekly" type="checkbox"> Repeat weekly</label>
+
+      <p class="error" id="error" role="alert"></p>
+      <button class="button" type="submit">Post trip</button>
+    </form>`;
+
+  const line = app.querySelector("#line");
+  const zone = app.querySelector("#zone");
+  const fillZones = () => {
+    const zones = [...new Set(Object.values(LINES[line.value].stops))];
+    zone.innerHTML =
+      '<option value="">All stops on this line (needs 30 riders)</option>' +
+      zones.map((z) => `<option value="${z}">Zone ${z} only (needs 20 riders)</option>`).join("");
+  };
+  line.addEventListener("change", fillZones);
+  fillZones();
+
+  app.querySelector("#new").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const value = (id) => app.querySelector(id).value;
+    const c = {
+      id: `c${Date.now()}`,
+      line: line.value,
+      station: value("#station"),
+      date: value("#date"),
+      time: value("#time"),
+      zone: zone.value ? Number(zone.value) : null,
+      riders: 0,
+      weekly: app.querySelector("#weekly").checked,
+      myStop: null,
+    };
+    if (isClosed(c)) {
+      app.querySelector("#error").textContent = "Pick a train at least 3 hours from now.";
+      return;
+    }
+    crews.push(c);
+    save();
+    location.hash = `#/crew/${c.id}`;
+  });
+}
+
+// ---------- routing ----------
+
+function render() {
+  const [, page, id] = location.hash.split("/");
+  const crew = page === "crew" && crews.find((c) => c.id === id);
+  if (crew) crewScreen(crew);
+  else if (page === "new") newScreen();
+  else homeScreen();
+  window.scrollTo(0, 0);
+}
+
+document.getElementById("reset").addEventListener("click", () => {
+  crews = sampleCrews();
+  lineFilter = "all";
+  save();
+  location.hash = "#/";
+  render();
+});
+
+window.addEventListener("hashchange", render);
+render();
