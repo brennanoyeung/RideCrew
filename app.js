@@ -106,7 +106,7 @@ function progress(c) {
         <div class="fill" style="width:${Math.min(c.riders / 30, 1) * 100}%"></div>
         ${c.zone ? '<span class="mark" style="left:66.7%"></span>' : ""}
       </div>
-      <p><strong>${c.riders} of ${c.riders >= min ? 30 : min} riders</strong> · ${message}</p>
+      <p><strong>${c.riders > 30 ? `${c.riders} riders` : `${c.riders} of ${confirmed ? 30 : min} riders`}</strong> · ${message}</p>
     </div>`;
 }
 
