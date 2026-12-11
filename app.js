@@ -76,11 +76,14 @@ function weekdayFromNow(n) {
   return isoDate(d);
 }
 
+// The WhatsApp group for the demo crew. Anyone with this link can join the group.
+const DEMO_WHATSAPP = "https://chat.whatsapp.com/IIXuUJIx0aWGCt1bvRqva7";
+
 function sampleCrews() {
   const crew = (id, line, station, day, time, zone, riders, weekly) =>
     ({ id, line, station, date: weekdayFromNow(day), time, zone, riders, weekly, myStop: null });
   return [
-    crew("c1", "ronkonkoma", "Penn Station", 1, "17:41", null, 29, true),
+    { ...crew("c1", "ronkonkoma", "Penn Station", 1, "17:41", null, 29, true), whatsapp: DEMO_WHATSAPP },
     crew("c2", "portjefferson", "Grand Central", 1, "18:07", 7, 19, false),
     crew("c3", "babylon", "Penn Station", 2, "17:12", null, 22, true),
     crew("c4", "portwashington", "Grand Central", 2, "18:20", 4, 11, false),
@@ -93,7 +96,10 @@ function loadCrews() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY));
     // Start fresh once every saved crew has departed.
-    if (saved && saved.some((c) => !isClosed(c))) return saved;
+    if (saved && saved.some((c) => !isClosed(c))) {
+      // Crews saved before the group link existed pick it up here.
+      return saved.map((c) => (c.id === "c1" && !c.whatsapp ? { ...c, whatsapp: DEMO_WHATSAPP } : c));
+    }
   } catch {}
   return sampleCrews();
 }
