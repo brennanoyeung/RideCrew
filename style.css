@@ -123,3 +123,6 @@ form .button { width: 100%; }
 
 footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 30px 16px; }
 footer p { margin: 2px; }
+
+.finder select { max-width: 520px; }
+h2 label { margin: 0; }

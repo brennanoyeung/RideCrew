@@ -25,6 +25,13 @@ const STATIONS = {
 const STORE_KEY = "ridecrew-v1";
 const app = document.getElementById("app");
 let lineFilter = "all";
+let myDestination = ""; // the stop the rider picked, if any
+
+const ALL_STOPS = [...new Set(Object.values(LINES).flatMap((l) => Object.keys(l.stops)))].sort();
+const linesFor = (stop) => Object.keys(LINES).filter((key) => stop in LINES[key].stops);
+const lineNames = (stop) => linesFor(stop).map((key) => LINES[key].name).join(" and ");
+const stopOptions = (selected) =>
+  ALL_STOPS.map((s) => `<option ${s === selected ? "selected" : ""}>${s}</option>`).join("");
 
 // ---------- data ----------
 
@@ -112,7 +119,8 @@ function progress(c) {
 
 // Lowest and highest price a new rider could save on this crew.
 function savingsRange(c) {
-  const all = stopsFor(c).map(([, zone]) => quote(c, zone, c.riders + (c.myStop ? 0 : 1)));
+  const mine = stopsFor(c).filter(([name]) => name === (c.myStop || myDestination));
+  const all = (mine.length ? mine : stopsFor(c)).map(([, zone]) => quote(c, zone, c.riders + (c.myStop ? 0 : 1)));
   const savings = all.map((q) => q.savings);
   return { price: Math.max(...all.map((q) => q.price)), low: Math.min(...savings), high: Math.max(...savings) };
 }
@@ -136,11 +144,17 @@ function crewCard(c) {
 function homeScreen() {
   const open = crews
     .filter((c) => !isClosed(c))
-    .filter((c) => lineFilter === "all" || c.line === lineFilter)
+    .filter((c) =>
+      myDestination
+        ? stopsFor(c).some(([name]) => name === myDestination)
+        : lineFilter === "all" || c.line === lineFilter
+    )
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
 
-  const chip = (key, label) =>
-    `<button class="chip ${lineFilter === key ? "active" : ""}" data-line="${key}" aria-pressed="${lineFilter === key}">${label}</button>`;
+  const chip = (key, label) => {
+    const active = !myDestination && lineFilter === key;
+    return `<button class="chip ${active ? "active" : ""}" data-line="${key}" aria-pressed="${active}">${label}</button>`;
+  };
 
   app.innerHTML = `
     <section class="hero">
@@ -149,14 +163,23 @@ function homeScreen() {
       <p class="pitch"><strong>${money(FLAT_PRICE.peak)}</strong> at rush hour · <strong>${money(FLAT_PRICE.offPeak)}</strong> off-peak, in a crew of 30+</p>
     </section>
 
-    <h2>Where are you headed?</h2>
+    <h2><label for="destination">Where are you headed?</label></h2>
+    <div class="finder">
+      <select id="destination">
+        <option value="">Choose your stop</option>
+        ${stopOptions(myDestination)}
+      </select>
+      ${myDestination ? `<p class="meta" role="status">${myDestination} is on the <strong>${lineNames(myDestination)}</strong> line${linesFor(myDestination).length > 1 ? "s" : ""}.</p>` : ""}
+    </div>
+
+    <p class="meta">Or browse by line:</p>
     <div class="chips">
       ${chip("all", "All crews")}
       ${Object.entries(LINES).map(([key, line]) => chip(key, `${line.name} line`)).join("")}
     </div>
 
     <div class="grid">
-      ${open.map(crewCard).join("") || '<p>No crews on this line yet. <a href="#/new">Post the first one.</a></p>'}
+      ${open.map(crewCard).join("") || '<p>No crews going there yet. <a href="#/new">Post the first one.</a></p>'}
     </div>
 
     <h2>How it works</h2>
@@ -166,9 +189,17 @@ function homeScreen() {
       <li><strong>Show up.</strong> Our Group Captain meets you with the ticket.</li>
     </ol>`;
 
+  app.querySelector("#destination").addEventListener("change", (e) => {
+    myDestination = e.target.value;
+    lineFilter = "all";
+    homeScreen();
+    app.querySelector("#destination").focus();
+  });
+
   app.querySelectorAll("[data-line]").forEach((b) =>
     b.addEventListener("click", () => {
       lineFilter = b.dataset.line;
+      myDestination = "";
       homeScreen();
     })
   );
@@ -215,6 +246,11 @@ function crewScreen(c) {
       ${c.zone && c.riders + 1 < 30 ? `<p class="fine">If this crew reaches 30, your price drops to ${money(quote(c, zone, 30).price)} and we refund the difference.</p>` : ""}`;
     button.textContent = `Prepay ${money(q.price)} and join`;
   });
+
+  if (stopsFor(c).some(([name]) => name === myDestination)) {
+    select.value = myDestination;
+    select.dispatchEvent(new Event("change"));
+  }
 
   app.querySelector("#join").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -280,8 +316,17 @@ function newScreen() {
       <label for="station">Leaving from</label>
       <select id="station">${Object.keys(STATIONS).map((s) => `<option>${s}</option>`).join("")}</select>
 
-      <label for="line">LIRR line</label>
-      <select id="line">${Object.entries(LINES).map(([k, l]) => `<option value="${k}">${l.name}</option>`).join("")}</select>
+      <label for="dest">Your stop</label>
+      <select id="dest" required>
+        <option value="">Choose your stop</option>
+        ${stopOptions(myDestination)}
+      </select>
+      <p class="meta" id="linenote" role="status"></p>
+
+      <div id="linewrap" hidden>
+        <label for="line">Which line do you take?</label>
+        <select id="line"></select>
+      </div>
 
       <label for="zone">Who can join?</label>
       <select id="zone"></select>
@@ -298,16 +343,27 @@ function newScreen() {
       <button class="button" type="submit">Post trip</button>
     </form>`;
 
+  const dest = app.querySelector("#dest");
   const line = app.querySelector("#line");
   const zone = app.querySelector("#zone");
   const fillZones = () => {
-    const zones = [...new Set(Object.values(LINES[line.value].stops))];
+    const z = LINES[line.value]?.stops[dest.value];
     zone.innerHTML =
       '<option value="">All stops on this line (needs 30 riders)</option>' +
-      zones.map((z) => `<option value="${z}">Zone ${z} only (needs 20 riders)</option>`).join("");
+      (z ? `<option value="${z}">Zone ${z} only (needs 20 riders)</option>` : "");
   };
+  const fillLines = () => {
+    const keys = dest.value ? linesFor(dest.value) : [];
+    line.innerHTML = keys.map((k) => `<option value="${k}">${LINES[k].name}</option>`).join("");
+    app.querySelector("#linewrap").hidden = keys.length < 2;
+    app.querySelector("#linenote").textContent = keys.length
+      ? `${dest.value} is on the ${lineNames(dest.value)} line${keys.length > 1 ? "s" : ""}.`
+      : "";
+    fillZones();
+  };
+  dest.addEventListener("change", fillLines);
   line.addEventListener("change", fillZones);
-  fillZones();
+  fillLines();
 
   app.querySelector("#new").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -327,6 +383,7 @@ function newScreen() {
       app.querySelector("#error").textContent = "Pick a train at least 3 hours from now.";
       return;
     }
+    myDestination = dest.value;
     crews.push(c);
     save();
     location.hash = `#/crew/${c.id}`;
@@ -347,6 +404,7 @@ function render() {
 document.getElementById("reset").addEventListener("click", () => {
   crews = sampleCrews();
   lineFilter = "all";
+  myDestination = "";
   save();
   location.hash = "#/";
   render();
